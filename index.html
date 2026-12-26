@@ -1,0 +1,111 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ميزان يومي</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0e4a40">
+<style>
+:root{--bg:#f6f3ec;--card:#fff;--ink:#17302b;--mute:#6d807a;--main:#0e4a40;--gold:#c79a45;--line:#e7e1d4;--ok:#1f8a62;--no:#c2495a}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1715;--card:#14241f;--ink:#eaf2ef;--mute:#93aaa3;--line:#27403a;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 "Segoe UI",Tahoma,sans-serif}
+header{background:linear-gradient(135deg,#0e4a40,#146b59);color:#fff;padding:14px;border-radius:0 0 26px 26px;text-align:center}
+.ring{width:108px;height:108px;border-radius:50%;margin:6px auto;display:grid;place-items:center;background:conic-gradient(var(--gold) calc(var(--p)*1%),#ffffff30 0)}.ring b{background:#0e4a40;width:84px;height:84px;border-radius:50%;display:grid;place-items:center;font-size:22px}
+main{max-width:680px;margin:auto;padding:12px 12px 90px}
+details,.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px;margin:10px 0}summary,h3{font-weight:700;cursor:pointer;margin:0}summary span{float:left;color:var(--gold)}
+h4{margin:12px 0 2px;color:var(--gold)}.row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}.row>label{flex:1}
+input,select,textarea,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 8px}input[type=number]{width:100px}input.t{flex:1;min-width:0}textarea{width:100%}button{cursor:pointer}
+.yn button{width:38px}.yn .y.on{background:var(--ok);color:#fff}.yn .n.on{background:var(--no);color:#fff}
+nav{position:fixed;bottom:0;inset-inline:0;display:flex;justify-content:center;gap:4px;background:var(--card);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}nav button.on{background:var(--main);color:#fff}
+.bars{display:flex;align-items:flex-end;gap:3px;height:130px;direction:ltr}.bars div{flex:1;background:var(--main);border-radius:5px 5px 0 0;min-height:2px}
+table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid var(--line);text-align:start}
+</style></head><body><header></header><main></main><nav></nav><script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const at=s=>new Date(s+'T12:00'),add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+let D={days:{},months:{},debts:[0,1,2,3].map(()=>({n:'',t:''})),cfg:{cal:1500,w:[25,20,10,5,5,20,10,10],adh:[],home:[]}},locked=false;
+try{const s=localStorage.getItem('mizan');if(s)D=JSON.parse(s)}catch(e){locked=true}
+const save=()=>{if(locked)return;try{localStorage.setItem('mizan',JSON.stringify(D))}catch(e){alert('تعذر الحفظ. خذي نسخة احتياطية.')}};
+let date=iso(new Date()),tab='today',period='w',open={p:true};
+const day=(k=date)=>D.days[k]||{v:{},x:[],c:[]},edit=()=>D.days[date]||(D.days[date]={v:{},x:[],c:[]}),month=m=>D.months[m]||{pay:[]};
+const PR=['الفجر','الظهر','العصر','المغرب','العشاء'];
+const KIDS=['مذاكرة','تحفيظ','قصص أو لعب','حوار تربوي'],HOME=['تنظيف المطبخ','غرف النوم','غرفة الجلوس','تنظيف الحمام','غسل الملابس','إعداد الطعام'];
+const AD=['أذكار الاستيقاظ','أذكار الصباح','أذكار المساء','أذكار النوم'],DH=['سبحان الله وبحمده','الاستغفار','الصلاة على النبي','لا حول ولا قوة إلا بالله','لا إله إلا الله وحده لا شريك له'];
+const MEALS=['الإفطار','الغداء','العشاء','السناكس','المشروبات'];
+const range=(a,b,s=1)=>Array.from({length:Math.floor((b-a)/s)+1},(_,i)=>a+i*s);
+const SEC=['الصلاة','القرآن','الأذكار','الدعاء','الصدقة','الأسرة والمنزل','غذاء العقل','العادات'];
+// fraction done (0..1) for each section
+const cals=v=>MEALS.reduce((n,_,i)=>n+(+v['cal'+i]||0),0);
+function fr(d){const v=d.v,y=k=>v[k]==1?1:0,pos=k=>+v[k]>0?1:0,avg=a=>a.reduce((s,x)=>s+x,0)/a.length;
+const pr=PR.flatMap((_,i)=>[y('f'+i),y('s'+i),y('z'+i)]).concat(pos('qiyam'));
+const dh=DH.map((_,i)=>+v['dh'+i]>=100?1:0).concat(D.cfg.adh.map((_,i)=>+v['ca'+i]>=100?1:0));
+const kc=cals(v);
+return[avg(pr),avg([pos('juz'),pos('hifz'),pos('tafsir'),y('tadabbur')]),avg(AD.map((_,i)=>y('a'+i)).concat(dh)),y('dua'),pos('sadaqa'),
+avg(KIDS.map((_,i)=>y('k'+i)).concat(HOME.map((_,i)=>y('h'+i)),D.cfg.home.map((_,i)=>y('ch'+i)))),avg([pos('pages'),pos('thesis'),pos('doc')]),
+avg([y('phone'),y('teeth1'),y('teeth2'),pos('sport'),kc>0&&kc<=D.cfg.cal?1:0])]}
+const score=d=>{const f=fr(d),w=D.cfg.w,t=w.reduce((a,b)=>a+ +b,0)||1;return f.reduce((s,x,i)=>s+x*w[i],0)/t*100};
+// money in piasters
+const P=n=>Math.round((+n||0)*100),money=p=>(p/100).toLocaleString('ar-EG',{maximumFractionDigits:2})+' ج';
+const spent=k=>{const d=day(k);return d.x.reduce((s,x)=>s+P(x[1]),0)+P(d.v.sadaqa)};
+const keys=(a,b)=>Object.keys(D.days).filter(k=>k>=iso(a)&&k<=iso(b));
+const sum=(L,f)=>L.reduce((s,k)=>s+f(k),0);
+function bounds(p,off=0){const d=at(date);if(p=='w'){const a=add(d,-((d.getDay()+1)%7)+off*7);return[a,add(a,6)]}
+if(p=='m')return[new Date(d.getFullYear(),d.getMonth()+off,1,12),new Date(d.getFullYear(),d.getMonth()+off+1,0,12)];
+return[new Date(d.getFullYear()+off,0,1,12),new Date(d.getFullYear()+off,11,31,12)]}
+// controls
+const yn=(k,l)=>{const v=day().v[k];return`<div class="row"><label>${esc(l)}</label><span class="yn" data-k="${k}"><button class="y${v==1?' on':''}" data-v="1" aria-label="تم">✓</button> <button class="n${v===0?' on':''}" data-v="0" aria-label="لم يتم">✗</button></span></div>`};
+const sel=(k,l,o)=>`<div class="row"><label>${l}</label><select data-k="${k}"><option value="">0</option>${o.map(n=>`<option ${day().v[k]==n?'selected':''}>${n}</option>`).join('')}</select></div>`;
+const num=(k,l,a='')=>`<div class="row"><label>${esc(l)}</label><input type="number" min="0" ${a} data-k="${k}" value="${esc(day().v[k])}"></div>`;
+const sec=(id,title,ids,body)=>`<details data-s="${id}" ${open[id]?'open':''}><summary>${title} <span data-pct="${ids}"></span></summary>${body}</details>`;
+const addRow=(a,l)=>`<p><button data-a="${a}">＋ ${l}</button></p>`;
+function today(){const c=D.cfg,d=day();
+return`<div class="row"><label>اليوم</label><input type="date" id="date" value="${date}"></div>
+<h3>ركن العبادات</h3>`+
+sec('p',`الصلاة (${c.w[0]}%)`,'0',PR.map((p,i)=>`<h4>${p}</h4>`+yn('f'+i,'صلاة '+p)+yn('s'+i,'النافلة')+yn('z'+i,'الذكر بعد الصلاة')).join('')+sel('qiyam','صلاة القيام (ركعات)',[2,4,6,8]))+
+sec('q',`القرآن (${c.w[1]}%)`,'1',sel('juz','القراءة (أجزاء)',range(1,30))+sel('hifz','الحفظ (صفحات)',range(.5,10,.5))+sel('tafsir','التفسير (آيات)',range(1,20))+yn('tadabbur','التدبر')+`<p>آية استوقفتني</p><textarea rows="3" data-k="aya">${esc(d.v.aya)}</textarea>`)+
+sec('a',`الأذكار (${c.w[2]}%)`,'2',AD.map((a,i)=>yn('a'+i,a)).join('')+'<h4>الذكر المطلق (من 100 إلى 1000)</h4>'+DH.map((a,i)=>num('dh'+i,a,'max="1000" step="1"')).join('')+c.adh.map((a,i)=>num('ca'+i,a,'max="1000"')).join('')+addRow('adh','ذكر آخر'))+
+sec('u',`الدعاء والصدقة (${+c.w[3]+ +c.w[4]}%)`,'3,4',yn('dua','ورد الدعاء')+num('sadaqa','الصدقة (جنيه)','step="0.01"'))+
+'<h3>ركن الأسرة والمنزل</h3>'+
+sec('h',`الأولاد والمنزل (${c.w[5]}%)`,'5','<h4>وقت الأولاد</h4>'+KIDS.map((a,i)=>yn('k'+i,a)).join('')+'<h4>المنزل</h4>'+HOME.map((a,i)=>yn('h'+i,a)).join('')+c.home.map((a,i)=>yn('ch'+i,a)).join('')+addRow('home','مهمة أخرى'))+
+sec('m',`غذاء العقل (${c.w[6]}%)`,'6',sel('pages','القراءة (صفحات)',range(1,200))+sel('thesis','الأطروحة',range(1,10))+sel('doc','توثيق كتاب',range(1,10)))+
+sec('b',`العادات (${c.w[7]}%)`,'7',yn('phone','الهاتف أقل من ساعة')+yn('teeth1','غسل الأسنان صباحاً')+yn('teeth2','غسل الأسنان مساءً')+sel('sport','الرياضة (دقائق)',range(10,120,10))+'<h4>وجبات اليوم</h4>'+MEALS.map((m,i)=>`<div class="row"><span>${m}</span><input class="t" data-k="meal${i}" value="${esc(d.v['meal'+i])}" placeholder="ماذا تناولتِ؟"><input type="number" min="0" data-k="cal${i}" value="${esc(d.v['cal'+i])}" placeholder="سعرة"></div>`).join('')+'<p id="kc"></p>')+
+sec('x','مصاريف اليوم','',d.x.map((x,i)=>`<div class="row"><input class="t" data-x="${i},0" value="${esc(x[0])}" placeholder="البند"><input type="number" min="0" step="0.01" data-x="${i},1" value="${esc(x[1])}" placeholder="المبلغ"><button data-del="${i}" aria-label="حذف">🗑</button></div>`).join('')+addRow('x','مصروف')+'<p id="tot"></p>')}
+function budget(){const m=date.slice(0,7),r=month(m),[a,b]=bounds('m'),L=keys(a,b);
+const inc=P(r.in1)+P(r.in2),out=sum(L,spent),pay=(r.pay||[]).reduce((s,x)=>s+P(x),0);
+const f=(k,l,v)=>`<div class="row"><label>${l}</label><input type="number" min="0" step="0.01" data-m="${k}" value="${esc(v)}"></div>`;
+return`<div class="row"><label>الشهر</label><input type="month" id="mon" value="${m}"></div><div class="box"><h3>الدخل الشهري</h3>${f('in1','الدخل الأول',r.in1)}${f('in2','الدخل الثاني',r.in2)}</div>
+<div class="box"><h3>المديونية</h3>${D.debts.map((x,i)=>{const paid=Object.values(D.months).reduce((s,o)=>s+P(o.pay?.[i]),0);return`<h4>دين ${i+1}</h4><div class="row"><input class="t" data-d="${i},n" value="${esc(x.n)}" placeholder="لمن؟"><input type="number" min="0" data-d="${i},t" value="${esc(x.t)}" placeholder="أصل الدين"></div>${f('pay'+i,'المسدد هذا الشهر',r.pay?.[i])}<small>المتبقي: ${money(P(x.t)-paid)}</small>`}).join('')}</div>
+<div class="box"><h3>ملخص الشهر</h3><table><tr><td>الدخل</td><td>${money(inc)}</td></tr><tr><td>المصاريف والصدقة</td><td>${money(out)}</td></tr><tr><td>سداد الديون</td><td>${money(pay)}</td></tr><tr><th>الباقي</th><th>${money(inc-out-pay)}</th></tr></table></div>
+<div class="box"><h3>يوماً بيوم</h3><table>${L.sort().filter(spent).map(k=>`<tr><td>${k}</td><td>${money(spent(k))}</td></tr>`).join('')||'<tr><td>لا توجد مصاريف بعد.</td></tr>'}</table></div>`}
+function stats(p,off){const[a,b]=bounds(p,off),L=keys(a,b).filter(k=>{const d=D.days[k];return d.x.length||Object.values(d.v).some(x=>x!=='')});
+const mean=f=>L.length?sum(L,f)/L.length:0;return{n:L.length,s:mean(k=>score(day(k))),sec:SEC.map((_,i)=>mean(k=>fr(day(k))[i]*100)),out:sum(keys(a,b),spent),pages:sum(L,k=>+day(k).v.pages||0),juz:sum(L,k=>+day(k).v.juz||0),a,b}}
+function compare(){const c=stats(period,0),q=stats(period,-1),pc=x=>Math.round(x)+'%';
+const pts=period=='y'?range(0,11).map(i=>{const y=at(date).getFullYear(),L=Object.keys(D.days).filter(k=>k.startsWith(y+'-'+String(i+1).padStart(2,'0')));return L.length?sum(L,k=>score(day(k)))/L.length:0}):range(0,Math.round((c.b-c.a)/864e5)).map(i=>{const k=iso(add(c.a,i));return D.days[k]?score(day(k)):0});
+const row=(l,x,y,f=pc)=>`<tr><td>${l}</td><td>${f(x)}</td><td>${f(y)}</td><td>${x>y?'▲':x<y?'▼':'='}</td></tr>`;
+return`<p>${[['w','أسبوعية'],['m','شهرية'],['y','سنوية']].map(([k,l])=>`<button data-p="${k}" ${period==k?'style="background:var(--main);color:#fff"':''}>${l}</button>`).join(' ')}</p>
+<div class="box"><h3>الإنجاز ${period=='y'?'بالشهور':'بالأيام'}</h3><div class="bars">${pts.map(v=>`<div style="height:${v}%" title="${pc(v)}"></div>`).join('')}</div></div>
+<div class="box"><table><tr><th></th><th>الحالية</th><th>السابقة</th><th></th></tr>${row('الإنجاز',c.s,q.s)}${SEC.map((s,i)=>row(s,c.sec[i],q.sec[i])).join('')}${row('المصروف',c.out,q.out,money)}${row('صفحات القراءة',c.pages,q.pages,String)}${row('أجزاء القرآن',c.juz,q.juz,String)}${row('أيام مسجلة',c.n,q.n,String)}</table><small>متوسط الإنجاز محسوب على الأيام المسجلة فقط، والفترة الحالية قد لا تكون اكتملت.</small></div>`}
+const settings=()=>`<div class="box"><h3>الأوزان</h3>${SEC.map((s,i)=>`<div class="row"><label>${s}</label><input type="number" min="0" data-w="${i}" value="${D.cfg.w[i]}"></div>`).join('')}<p id="wt"></p><div class="row"><label>حد السعرات</label><input type="number" id="cal" value="${D.cfg.cal}"></div></div>
+<div class="box"><h3>النسخ الاحتياطي</h3><button id="exp">تنزيل نسخة</button> <label>استرجاع: <input type="file" id="imp" accept=".json"></label></div>`;
+function live(){const d=day(),f=fr(d),w=D.cfg.w,p=Math.round(score(d));
+$('header').innerHTML=`<b>ميزان يومي</b><div class="ring" style="--p:${p}"><b>${p}%</b></div><small>${at(date).toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'})}</small>`;
+document.querySelectorAll('[data-pct]').forEach(e=>{const I=e.dataset.pct;if(!I)return;const L=I.split(',').map(Number),t=L.reduce((s,i)=>s+ +w[i],0)||1;e.textContent=Math.round(L.reduce((s,i)=>s+f[i]*w[i],0)/t*100)+'%'});
+const kc=cals(d.v);if($('#kc'))$('#kc').textContent=`مجموع السعرات: ${kc} ${kc?(kc<=D.cfg.cal?'✓':'✗ تجاوز الحد'):''}`;
+if($('#tot'))$('#tot').innerHTML=['اليوم|'+money(spent(date)),...[['الأسبوع','w'],['الشهر','m'],['السنة','y']].map(([l,p])=>l+'|'+money(sum(keys(...bounds(p)),spent)))].map(s=>s.replace('|',': ')).join('<br>')+'<br><small>يشمل الصدقة</small>';
+if($('#wt'))$('#wt').textContent='مجموع الأوزان: '+w.reduce((a,b)=>a+ +b,0)+' (تُحسب النسبة من 100 تلقائياً)'}
+function render(){$('main').innerHTML=(locked?'<div class="box">تعذر قراءة بياناتك المحفوظة، فأوقفنا الحفظ حتى لا تُمسح.</div>':'')+{today,budget,compare,settings}[tab]();
+$('nav').innerHTML=[['today','اليوم'],['budget','الميزانية'],['compare','المقارنة'],['settings','الإعدادات']].map(([k,l])=>`<button data-t="${k}" class="${tab==k?'on':''}">${l}</button>`).join('');live()}
+document.addEventListener('toggle',e=>{if(e.target.dataset.s)open[e.target.dataset.s]=e.target.open},true);
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const s=b.dataset,box=b.parentElement;
+if(s.t){tab=s.t;render();scrollTo(0,0)}else if(s.p){period=s.p;render()}
+else if(s.v){const k=box.dataset.k,v=edit().v;v[k]=v[k]===+s.v?'':+s.v;[...box.children].forEach(x=>x.classList.toggle('on',v[k]===+x.dataset.v));save();live()}
+else if(s.del){edit().x.splice(+s.del,1);save();render()}
+else if(s.a){if(s.a=='x')edit().x.push(['','']);else{const n=prompt('اكتبي الاسم');if(!n?.trim())return;D.cfg[s.a].push(n.trim())}save();render()}
+else if(b.id=='exp'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:'application/json'}));a.download='mizan-'+iso(new Date())+'.json';a.click()}});
+document.addEventListener('change',async e=>{const t=e.target,s=t.dataset;let v=t.value;
+if(t.type=='number'&&v!==''){v=Math.max(0,+v);if(t.max)v=Math.min(v,+t.max);t.value=v}
+if(t.id=='date'){if(v){date=v;render()}return}if(t.id=='mon'){if(v){date=v+'-01';render()}return}
+if(t.id=='imp'){try{const j=JSON.parse(await t.files[0].text());if(!j.days||!j.cfg||!j.debts)throw 0;if(confirm('سيحل الملف محل البيانات الحالية. متابعة؟')){D=j;locked=false;save();render()}}catch(_){alert('هذا ليس ملف نسخة احتياطية.')}return}
+if(s.k)edit().v[s.k]=v;else if(s.x){const[i,j]=s.x.split(',');edit().x[i][j]=v}
+else if(s.w)D.cfg.w[s.w]=+v;else if(t.id=='cal')D.cfg.cal=+v||1500;
+else if(s.d){const[i,k]=s.d.split(',');D.debts[i][k]=v}
+else if(s.m){const m=date.slice(0,7),r=D.months[m]||(D.months[m]={pay:[]});if(s.m.startsWith('pay'))r.pay[s.m.slice(3)]=v;else r[s.m]=v}
+save();if(s.m||s.d){const y=scrollY;render();scrollTo(0,y)}else live()});
+render();
+if('serviceWorker'in navigator&&location.protocol=='https:')navigator.serviceWorker.register('sw.js');
+navigator.storage?.persist?.();
+</script></body></html>
